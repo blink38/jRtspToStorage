@@ -1,0 +1,121 @@
+# Configuration de jRtspToStorage — exemple de référence.
+#
+# Emplacement en production : /etc/jrtsp/application.yml (root:jrtsp, droits 640).
+# Ce fichier est chargé PAR-DESSUS les valeurs par défaut intégrées au jar
+# (option --spring.config.additional-location de l'unité systemd) : toute clé absente garde sa valeur
+# par défaut, celle indiquée ci-dessous.
+#
+# Secrets : jamais en clair ici. Les ${NOM} sont remplacés par les variables de /etc/jrtsp/jrtsp.env.
+# Durées : 10s, 5m, 2h, 1d...   Tailles : 200MB, 8GB...
+# Après modification : sudo systemctl restart jrtsp
+
+spring:
+  main:
+    web-application-type: none         # pas de serveur web (économie de RAM sur le Pi 3)
+  threads:
+    virtual:
+      enabled: true
+  mail:                                # serveur SMTP utilisé pour les alertes
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME}
+    password: ${SMTP_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+
+recording:
+  ffmpeg-path: /usr/bin/ffmpeg
+  segment-duration: 1m                 # durée des segments, entre 10s et 1h (coupure sur image clé : ±4 s avec la C6N)
+  rtsp-transport: tcp
+  socket-timeout: 10s                  # option ffmpeg -timeout
+  stall-timeout: 30s                   # aucun progrès de ffmpeg pendant ce délai → redémarrage
+  restart-backoff:                     # délai entre deux relances de ffmpeg (exponentiel)
+    initial: 2s
+    max: 5m
+    multiplier: 2.0
+
+buffer:                                # tampon en RAM (tmpfs monté par systemd : var-lib-jrtsp-buffer.mount)
+  directory: /var/lib/jrtsp/buffer
+  max-size: 200MB                      # doit correspondre à size= du tmpfs (voir README)
+  fallback-threshold: 70               # en % : au-delà, les segments terminés les plus anciens partent sur le spool disque
+  emergency-threshold: 90              # en % : au-delà, ffmpeg écrit directement sur le spool disque
+  recovery-threshold: 50               # en % : retour à l'écriture en RAM sous ce seuil
+  max-wait: 2m                         # un segment terminé non envoyé partout au bout de ce délai part sur le disque
+
+spool:                                 # secours sur disque : clé/disque USB fortement recommandé (pas la carte SD)
+  directory: /var/lib/jrtsp/spool
+  max-size: 8GB                        # au-delà : suppression des plus anciens segments non envoyés + alerte
+  scan-interval: 5s
+
+upload:
+  parallelism: 2                       # nombre d'envois simultanés
+  retry-backoff:                       # délai entre deux tentatives d'envoi (exponentiel)
+    initial: 10s
+    max: 10m
+    multiplier: 2.0
+  live:
+    flush-interval: 2s                 # fréquence d'envoi du segment en cours vers les stockages SSH
+
+recovery:
+  live-segments:                       # réparation des .live orphelins (après une coupure de courant)
+    enabled: true
+    on-startup: true
+    cron: "0 */15 * * * *"             # toutes les 15 min (format cron Spring : s min h j mois jour-semaine)
+    min-age: 3m                        # un .live plus vieux sans .mkv correspondant est considéré orphelin
+
+retention:
+  cron: "0 30 3 * * *"                 # tous les jours à 03:30
+  default-retention-days: 30           # utilisé pour les stockages sans retention-days
+
+alerting:
+  enabled: true
+  from: jrtsp@maison.local
+  to:                                  # destinataires des alertes (au moins une adresse réelle)
+    - proprietaire@example.com
+  camera-offline-after: 5m
+  storage-unreachable-after: 15m
+  spool-usage-warning: 80              # en % de spool.max-size
+  repeat-interval: 6h                  # pas plus d'un e-mail identique par intervalle
+  send-recovery: true                  # e-mail quand une caméra / un stockage revient
+  send-startup: true                   # e-mail au démarrage du démon (détecte coupures de courant / redémarrages)
+
+# Caméras : un bloc par caméra. Nom = minuscules, chiffres, « _ » ou « - » (il sert de dossier et de préfixe
+# de fichier : salon/2026/11/29/salon_20261129_184500.mkv).
+# L'URL ne doit PAS contenir les identifiants : ils sont dans user / password.
+camera:
+  flux:
+    salon:
+      flux:
+        url: rtsp://192.168.0.94:554/h264/ch1/main/av_stream   # flux HEVC malgré « /h264/ » dans l'URL
+        user: admin
+        password: ${CAM_SALON_PASSWORD}
+      storages: [nas-cache, minio-local]                       # copie sur plusieurs stockages possible
+    entree:
+      flux:
+        url: rtsp://192.168.0.95:554/h264/ch1/main/av_stream
+        user: admin
+        password: ${CAM_ENTREE_PASSWORD}
+      storages: [nas-cache]
+
+# Stockages : nom libre (mêmes règles que les caméras), référencé dans camera.flux.<nom>.storages.
+storages:
+  nas-cache:
+    type: ssh                          # SFTP, authentification par clé uniquement
+    host: 192.168.0.10
+    port: 22
+    user: jrtsp
+    private-key: /etc/jrtsp/id_ed25519                 # 600, propriétaire jrtsp
+    private-key-passphrase: ${SSH_KEY_PASSPHRASE:}     # optionnel
+    known-hosts: /etc/jrtsp/known_hosts                # vérification stricte de la clé d'hôte (ssh-keyscan)
+    base-path: /data/videos
+    retention-days: 30
+    live-streaming: true               # envoi au fil de l'eau du segment en cours (.live), défaut true pour ssh
+  minio-local:
+    type: minio                        # live-streaming interdit pour minio
+    endpoint: http://192.168.0.11:9000
+    bucket: cameras
+    access-key: ${MINIO_ACCESS_KEY}
+    secret-key: ${MINIO_SECRET_KEY}
+    create-bucket: true                # crée le bucket s'il n'existe pas
+    retention-days: 15
