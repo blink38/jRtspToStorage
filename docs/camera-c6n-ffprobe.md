@@ -12,8 +12,8 @@ sur le flux principal `rtsp://admin:***@192.168.0.94:554/h264/ch1/main/av_stream
 | Images/s | **15** (constant) | — |
 | GOP | 1 image clé toutes les **~4 s** (60 images), pas de B-frames | — |
 | Format pixel | yuvj420p, bt709, pleine plage | — |
-| Audio | **aucune piste audio** | AAC ou G.711 A-law |
-| Débit moyen | **~0,98 Mbit/s** (3,69 Mo pour 30 s) | 1–2 Mbit/s |
+| Audio | **désactivé par défaut** sur la caméra. Une fois activé : **AAC LC, 16 kHz, mono** (`mpeg4-generic/16000/1`) | AAC ou G.711 A-law |
+| Débit moyen | **~0,98 Mbit/s** sans audio (3,69 Mo pour 30 s). L'audio AAC ajoute quelques dizaines de kbit/s | 1–2 Mbit/s |
 
 > Malgré le chemin `/h264/` de l'URL, la caméra envoie du HEVC. Le MKV le transporte sans difficulté
 > en `-c copy` (aucun décodage, donc aucun coût CPU supplémentaire sur le Pi 3). VLC et ffplay le lisent ;
@@ -47,5 +47,7 @@ salon_20261129_202903.mkv    278 660 octets   1,07 s  (fin de capture)
 
 ## Conséquences pour le projet
 
-- Les tests d'intégration ajoutent une variante de fausse caméra **HEVC sans audio**, qui reproduit la vraie C6N.
-- `-map 0:a?` reste nécessaire (piste audio optionnelle) au cas où l'audio serait activé sur la caméra.
+- Commande revalidée **avec l'audio activé** : segments `hevc` + `aac` lisibles, décodage complet sans erreur.
+- Les tests d'intégration ajoutent deux variantes de fausse caméra qui reproduisent la vraie C6N :
+  **HEVC + AAC 16 kHz mono** et **HEVC sans audio**.
+- `-map 0:a?` reste indispensable : la piste audio dépend d'un réglage de la caméra.
