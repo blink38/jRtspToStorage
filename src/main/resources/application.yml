@@ -1,0 +1,75 @@
+# Built-in defaults. Production values (cameras, storages, SMTP, alert recipients) come from
+# /etc/jrtsp/application.yml (see deploy/application.yml.example); secrets from /etc/jrtsp/jrtsp.env.
+spring:
+  application:
+    name: jrtsp-to-storage
+  main:
+    web-application-type: none
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: true
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+recording:
+  ffmpeg-path: /usr/bin/ffmpeg
+  segment-duration: 1m
+  rtsp-transport: tcp
+  socket-timeout: 10s
+  stall-timeout: 30s
+  restart-backoff:
+    initial: 2s
+    max: 5m
+    multiplier: 2.0
+
+buffer:
+  directory: /var/lib/jrtsp/buffer
+  max-size: 200MB
+  fallback-threshold: 70
+  emergency-threshold: 90
+  recovery-threshold: 50
+  max-wait: 2m
+
+spool:
+  directory: /var/lib/jrtsp/spool
+  max-size: 8GB
+  scan-interval: 5s
+
+upload:
+  parallelism: 2
+  retry-backoff:
+    initial: 10s
+    max: 10m
+    multiplier: 2.0
+  live:
+    flush-interval: 2s
+
+recovery:
+  live-segments:
+    enabled: true
+    on-startup: true
+    cron: "0 */15 * * * *"
+    min-age: 3m
+
+retention:
+  cron: "0 30 3 * * *"
+  default-retention-days: 30
+
+alerting:
+  enabled: true
+  camera-offline-after: 5m
+  storage-unreachable-after: 15m
+  spool-usage-warning: 80
+  repeat-interval: 6h
+  send-recovery: true
+  send-startup: true

@@ -1,0 +1,12 @@
+package org.jrtsptostorage.alerting;
+
+public enum AlertType {
+    DAEMON_STARTED,
+    CAMERA_OFFLINE,
+    CAMERA_RECOVERED,
+    STORAGE_UNREACHABLE,
+    STORAGE_RECOVERED,
+    SPOOL_NEARLY_FULL,
+    SEGMENTS_DROPPED,
+    RETENTION_FAILED
+}
