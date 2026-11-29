@@ -2,9 +2,12 @@ package org.jrtsptostorage.config;
 
 /**
  * {@link org.springframework.context.SmartLifecycle} phases. Higher phases start last and stop first:
- * recording stops (segments finalised) before uploads are drained and the RAM buffer is evacuated.
+ * recording stops (segments finalised), then uploads are drained, then the RAM buffer is evacuated to disk.
  */
 public final class LifecyclePhases {
+
+    /** BufferManager: stopped last; moves segments still in the RAM buffer (tmpfs) to the disk spool. */
+    public static final int BUFFER = 500;
 
     /** UploadService / LiveSshStreamer: started before recording, stopped after it (drain + evacuation). */
     public static final int UPLOAD = 1_000;
