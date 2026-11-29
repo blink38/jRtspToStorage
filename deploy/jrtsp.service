@@ -1,0 +1,50 @@
+# jRtspToStorage : enregistrement continu des caméras RTSP vers les stockages de la maison.
+# Installé dans /etc/systemd/system/ par deploy/install.sh.
+# Personnalisation locale : `systemctl edit jrtsp` (fichier override), ne pas modifier ce fichier.
+
+[Unit]
+Description=jRtspToStorage - enregistrement continu des cameras RTSP
+Documentation=file:/opt/jrtsp/README.md
+# Pas d'horloge matérielle sur le Raspberry Pi : on attend la synchronisation NTP
+# (time-sync.target n'est atteint qu'après systemd-time-wait-sync.service, activé par install.sh).
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
+# Tampon en RAM : le tmpfs /var/lib/jrtsp/buffer (var-lib-jrtsp-buffer.mount) doit être monté avant le démarrage.
+# RequiresMountsFor implique Requires= et After= sur l'unité de montage.
+RequiresMountsFor=/var/lib/jrtsp/buffer
+
+[Service]
+Type=simple
+User=jrtsp
+Group=jrtsp
+# Secrets (mots de passe caméras, MinIO, SMTP...) : fichier 600 root, lu par systemd avant de passer à l'utilisateur jrtsp.
+EnvironmentFile=/etc/jrtsp/jrtsp.env
+ExecStart=/usr/bin/java -Xmx192m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -jar /opt/jrtsp/jrtsp-to-storage.jar --spring.config.additional-location=file:/etc/jrtsp/application.yml
+WorkingDirectory=/var/lib/jrtsp
+UMask=0027
+
+Restart=always
+RestartSec=10
+
+# Arrêt : SIGTERM est envoyé UNIQUEMENT à la JVM (KillMode=mixed). La JVM arrête proprement les ffmpeg
+# (touche « q » sur stdin, le segment en cours est finalisé), envoie ce qui peut l'être puis déplace le
+# contenu du tmpfs vers le spool disque. Au bout de TimeoutStopSec, SIGKILL pour tout le groupe (JVM + ffmpeg).
+# Avec le mode par défaut (control-group), les ffmpeg recevraient SIGTERM en même temps que la JVM,
+# qui les verrait mourir et tenterait de les relancer pendant l'arrêt.
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=60
+# La JVM se termine avec le code 143 (128 + SIGTERM) après un arrêt sur signal : c'est un arrêt normal.
+SuccessExitStatus=143
+
+# Durcissement
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# Seule zone accessible en écriture : tampon (tmpfs) + spool disque.
+# Si le spool est placé ailleurs (ex. /mnt/usb/jrtsp-spool), ajouter ce chemin via `systemctl edit jrtsp`.
+ReadWritePaths=/var/lib/jrtsp
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+# Tampon en RAM (tmpfs) de jRtspToStorage : les segments vidéo y sont écrits par ffmpeg, ce qui évite
+# toute écriture sur la carte SD en fonctionnement normal. Le contenu est perdu à l'arrêt du Pi : le démon
+# déplace vers le spool disque, à son arrêt, ce qui n'a pas encore été envoyé.
+#
+# Le nom du fichier DOIT correspondre au point de montage (var-lib-jrtsp-buffer.mount <-> /var/lib/jrtsp/buffer).
+#
+# La taille (size=) doit rester égale à `buffer.max-size` dans /etc/jrtsp/application.yml.
+# Pour la changer : voir la section « Taille du tampon en RAM » du README.
+#
+# install.sh remplace uid=jrtsp,gid=jrtsp par les identifiants numériques de l'utilisateur jrtsp.
+
+[Unit]
+Description=Tampon en RAM (tmpfs) de jRtspToStorage
+
+[Mount]
+What=tmpfs
+Where=/var/lib/jrtsp/buffer
+Type=tmpfs
+Options=size=200M,mode=0750,uid=jrtsp,gid=jrtsp,noexec,nosuid,nodev
+
+[Install]
+WantedBy=local-fs.target
