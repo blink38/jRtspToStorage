@@ -73,3 +73,12 @@ alerting:
   repeat-interval: 6h
   send-recovery: true
   send-startup: true
+
+logging:
+  level:
+    # Jaffree logs the full ffmpeg command line (camera password included) at INFO and, through its default
+    # readers, raw ffmpeg output. The recorder replaces those readers with a masking relay; these levels are a
+    # second barrier.
+    com.github.kokorin.jaffree: WARN
+    com.github.kokorin.jaffree.process.BaseStdReader: OFF
+    com.github.kokorin.jaffree.process.LoggingStdReader: OFF
