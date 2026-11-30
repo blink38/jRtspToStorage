@@ -37,8 +37,8 @@ import static org.awaitility.Awaitility.await;
 
 /**
  * Scenario 5 (spec §13): closing the Spring context (SIGTERM) stops ffmpeg gracefully; the segment being recorded is
- * finalised (indexed, readable, as long as the recording) and either uploaded or kept in the disk spool — never left
- * in the RAM buffer.
+ * finalised (indexed, readable, as long as the recording) and, the storage being reachable, uploaded during the
+ * shutdown drain — never left in the RAM buffer nor in the disk spool.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class GracefulShutdownIT {
@@ -112,12 +112,11 @@ class GracefulShutdownIT {
         String key = RemotePathResolver.remoteKey(last);
         Path spooled = DIRS.spool().resolve(CAMERA).resolve(last.fileName());
         Path local = DIRS.scratch().resolve(last.fileName());
-        if (sftp.exists(key)) {
-            sftp.download(key, local);
-        } else {
-            assertThat(spooled).as("last segment neither uploaded nor in the disk spool").exists();
-            local = spooled;
-        }
+        // The storage is reachable: the segment finalised by the shutdown must be uploaded during the drain
+        // (regression: the scanner used to be stopped before recording and missed it, leaving it in the spool).
+        assertThat(sftp.exists(key)).as("last segment uploaded during shutdown").isTrue();
+        assertThat(spooled).as("nothing left in the disk spool").doesNotExist();
+        sftp.download(key, local);
         assertThat(DIRS.bufferSegments(CAMERA)).as("RAM buffer evacuated").isEmpty();
 
         Ffprobe.Probe probe = Segments.assertPlayable(local, publisher.variant(), false);

@@ -7,7 +7,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.jrtsptostorage.config.CameraProperties;
 import org.jrtsptostorage.config.LifecyclePhases;
@@ -15,6 +14,9 @@ import org.jrtsptostorage.config.SpoolProperties;
 import org.jrtsptostorage.recording.RecordingStatus;
 import org.jrtsptostorage.spool.SegmentFiles.LocalSegment;
 import org.jrtsptostorage.util.SegmentName;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +31,6 @@ import org.springframework.stereotype.Component;
  */
 @Log4j2
 @Component
-@RequiredArgsConstructor
 public class SegmentScanner implements SmartLifecycle {
 
     static final int PHASE = LifecyclePhases.SCANNER;
@@ -37,8 +38,32 @@ public class SegmentScanner implements SmartLifecycle {
     private final CameraProperties cameras;
     private final SpoolProperties spool;
     private final UploadStateStore store;
-    private final RecordingStatus recordingStatus;
+    /**
+     * Resolved lazily on purpose: a constructor dependency on RecordingManager would make Spring stop this scanner
+     * BEFORE recording stops (dependents are stopped first), and the final scan would then miss the last segment.
+     */
+    private final Supplier<RecordingStatus> recordingStatus;
     private final CompletedSegmentSink sink;
+
+    @Autowired
+    public SegmentScanner(CameraProperties cameras, SpoolProperties spool, UploadStateStore store,
+            ObjectProvider<RecordingStatus> recordingStatus, CompletedSegmentSink sink) {
+        this(cameras, spool, store, (Supplier<RecordingStatus>) recordingStatus::getObject, sink);
+    }
+
+    SegmentScanner(CameraProperties cameras, SpoolProperties spool, UploadStateStore store,
+            RecordingStatus recordingStatus, CompletedSegmentSink sink) {
+        this(cameras, spool, store, () -> recordingStatus, sink);
+    }
+
+    private SegmentScanner(CameraProperties cameras, SpoolProperties spool, UploadStateStore store,
+            Supplier<RecordingStatus> recordingStatus, CompletedSegmentSink sink) {
+        this.cameras = cameras;
+        this.spool = spool;
+        this.store = store;
+        this.recordingStatus = recordingStatus;
+        this.sink = sink;
+    }
 
     private final Set<SegmentName> submitted = ConcurrentHashMap.newKeySet();
     private volatile boolean running;
@@ -106,7 +131,7 @@ public class SegmentScanner implements SmartLifecycle {
                 log.warn("Camera {}: cannot list segments: {}", camera, e.toString());
                 continue;
             }
-            boolean recording = !startup && recordingStatus.isRecording(camera);
+            boolean recording = !startup && recordingStatus.get().isRecording(camera);
             for (LocalSegment s : all) {
                 seen.add(s.name());
                 if (submitted.contains(s.name()) || !SegmentFiles.isFinished(s, all, recording)) {

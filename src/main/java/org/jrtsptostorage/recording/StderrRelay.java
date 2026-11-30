@@ -59,11 +59,21 @@ final class StderrRelay implements StdReader<FFmpegResult> {
         return new FFmpegResult(null, null, null, null, null, null);
     }
 
+    /** Benign timestamp warnings, logged at DEBUG and never kept as the "last error". */
+    static final java.util.regex.Pattern TIMESTAMP_NOISE = java.util.regex.Pattern.compile(
+            "Non-monotonic DTS|non monotonically increasing dts|Timestamps are unset in a packet"
+                    + "|Starting new cluster due to timestamp|^\\s*Last message repeated \\d+ times");
+
     void accept(String raw) {
         if (raw.isBlank() || STATS.matcher(raw).matches()) {
             return;
         }
         String masked = mask(raw).strip();
+        if (TIMESTAMP_NOISE.matcher(masked).find()) {
+            // expected with -use_wallclock_as_timestamps (packets arriving in bursts): hundreds per minute
+            log.debug("Camera {}: ffmpeg: {}", camera, masked);
+            return;
+        }
         log.warn("Camera {}: ffmpeg: {}", camera, masked);
         synchronized (recent) {
             recent.addLast(masked);

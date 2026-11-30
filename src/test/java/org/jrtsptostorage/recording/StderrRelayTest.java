@@ -45,6 +45,19 @@ class StderrRelayTest {
     }
 
     @Test
+    void timestampNoiseIsNotKeptAsLastError() {
+        StderrRelay relay = new StderrRelay("salon", "secret");
+        relay.accept("real error: Connection refused");
+        relay.accept("[segment @ 0x55] Non-monotonic DTS in output stream 0:0; previous: 201, current: 201; changing to 202.");
+        relay.accept("[segment @ 0x55] Timestamps are unset in a packet for stream 0. This is deprecated");
+        relay.accept("[matroska @ 0x56] Starting new cluster due to timestamp");
+        relay.accept("    Last message repeated 58 times");
+        relay.accept("[null @ 0x57] Application provided invalid, non monotonically increasing dts to muxer");
+        assertThat(relay.recentLines()).containsExactly("real error: Connection refused");
+        assertThat(relay.lastLine()).contains("real error: Connection refused");
+    }
+
+    @Test
     void ignoresBlankAndStatisticsLinesAndKeepsLastFive() {
         StderrRelay relay = new StderrRelay("salon", "secret");
         relay.accept("   ");
@@ -64,9 +77,9 @@ class StderrRelayTest {
     void readConsumesTheWholeStreamAndReturnsAResult() {
         StderrRelay relay = new StderrRelay("salon", "secret");
         InputStream in = new ByteArrayInputStream(
-                "Non-monotonic DTS\nrtsp://admin:secret@h/x: Connection refused\n".getBytes(StandardCharsets.UTF_8));
+                "Opening input\nrtsp://admin:secret@h/x: Connection refused\n".getBytes(StandardCharsets.UTF_8));
         assertThat(relay.read(in)).isNotNull();
-        assertThat(relay.recentLines()).containsExactly("Non-monotonic DTS", "rtsp://admin:***@h/x: Connection refused");
+        assertThat(relay.recentLines()).containsExactly("Opening input", "rtsp://admin:***@h/x: Connection refused");
     }
 
     @Test
