@@ -27,6 +27,7 @@ recording:
   rtsp-transport: tcp
   socket-timeout: 10s
   stall-timeout: 30s
+  wallclock-timestamps: true
   restart-backoff:
     initial: 2s
     max: 5m

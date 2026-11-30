@@ -109,20 +109,19 @@ printf '%s\n' "${probe_output}" | grep -E 'Input #|Stream #' | mask
 echo
 echo "== 2/3 Capture de ${CAPTURE_SECONDS} s en segments de ${SEGMENT_SECONDS} s (commande du démon, §6)"
 segment_pattern="${work_dir}/smoke_%Y%m%d_%H%M%S.mkv"
-# Commande de FfmpegCommandBuilder ; seuls -segment_time et -t diffèrent. -t est une option d'ENTRÉE :
-# en sortie, il serait évalué sur les horodatages remis à zéro à chaque segment (-reset_timestamps 1).
-# Garde-fou : interruption propre (SIGINT) si ffmpeg ne s'arrête pas de lui-même.
+# Commande de FfmpegCommandBuilder ; seul -segment_time diffère. Pas de -t : sur ce flux RTSP, il n'arrête pas
+# ffmpeg de façon fiable. La capture est interrompue par SIGINT au bout de CAPTURE_SECONDS, ce qui fait
+# finaliser proprement le segment en cours par ffmpeg (timeout renvoie alors le code 124, attendu).
 status=0
-timeout --signal=INT --kill-after=10 $((CAPTURE_SECONDS + 30)) \
+timeout --signal=INT --kill-after=10 "${CAPTURE_SECONDS}" \
     ffmpeg -hide_banner -loglevel warning \
-    -rtsp_transport tcp -timeout 10000000 \
-    -t "${CAPTURE_SECONDS}" \
+    -rtsp_transport tcp -timeout 10000000 -use_wallclock_as_timestamps 1 \
     -i "${auth_url}" \
     -map 0:v:0 -map '0:a?' -c copy \
     -f segment -segment_time "${SEGMENT_SECONDS}" -segment_atclocktime 1 \
     -segment_format matroska -reset_timestamps 1 -strftime 1 \
     "${segment_pattern}" </dev/null 2>&1 | mask || status=$?
-((status == 0)) || die "ffmpeg a échoué (code ${status})."
+((status == 0 || status == 124)) || die "ffmpeg a échoué (code ${status})."
 
 echo
 echo "== 3/3 Vérification des segments"

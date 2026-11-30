@@ -29,6 +29,8 @@ recording:
   segment-duration: 1m                 # durée des segments, entre 10s et 1h (coupure sur image clé : ±4 s avec la C6N)
   rtsp-transport: tcp
   socket-timeout: 10s                  # option ffmpeg -timeout
+  wallclock-timestamps: true           # horodatage à la réception (-use_wallclock_as_timestamps 1) : indispensable
+                                       # avec l'audio de la C6N (sinon audio et vidéo décalés de plusieurs heures)
   stall-timeout: 30s                   # aucun progrès de ffmpeg pendant ce délai → redémarrage
   restart-backoff:                     # délai entre deux relances de ffmpeg (exponentiel)
     initial: 2s

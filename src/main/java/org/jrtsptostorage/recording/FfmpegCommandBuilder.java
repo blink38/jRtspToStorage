@@ -40,7 +40,13 @@ public class FfmpegCommandBuilder {
         }
         args.addAll(List.of(
                 "-rtsp_transport", recording.rtspTransport(),
-                "-timeout", Long.toString(recording.socketTimeout().toNanos() / 1_000),
+                "-timeout", Long.toString(recording.socketTimeout().toNanos() / 1_000)));
+        if (recording.wallclockTimestamps()) {
+            // The C6N sends no RTCP sender reports over TCP: audio and video RTP clocks are unrelated and would be
+            // hours apart in the MKV. Timestamping packets on reception keeps them in sync (no B-frames, so safe).
+            args.addAll(List.of("-use_wallclock_as_timestamps", "1"));
+        }
+        args.addAll(List.of(
                 "-i", RtspUrls.withCredentials(request.rtspUrl(), request.user(), request.password()),
                 "-map", "0:v:0",
                 "-map", "0:a?",

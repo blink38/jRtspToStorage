@@ -17,6 +17,8 @@ public record RecordingProperties(
         @NotBlank @DefaultValue("tcp") String rtspTransport,
         @NotNull @DefaultValue("10s") Duration socketTimeout,
         @NotNull @DefaultValue("30s") Duration stallTimeout,
+        /** ffmpeg {@code -use_wallclock_as_timestamps 1}: keeps audio/video in sync when the camera sends no RTCP. */
+        @DefaultValue("true") boolean wallclockTimestamps,
         @Valid @NotNull @DefaultValue BackoffDefaults restartBackoff) {
 
     /** Restart backoff with defaults 2s / 5m / x2. */

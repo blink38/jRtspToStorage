@@ -35,6 +35,7 @@ et envoie des **alertes par e-mail**.
 | — | Capture | **Jaffree** (wrapper de la CLI ffmpeg), `-c copy` (aucun ré-encodage) |
 | 11 | Tampon avant envoi | **En mémoire** : tmpfs (disque virtuel en RAM) de **200 Mo**, configurable. **Disque local uniquement en secours** (stockage injoignable ou tampon trop rempli) |
 | 12 | Envoi en continu | **Pour les stockages SSH** : le segment en cours est envoyé au fil de l'eau (`.live`), puis remplacé par la version finale indexée. MinIO : envoi du segment terminé uniquement |
+| 13 | Horodatage | **`-use_wallclock_as_timestamps 1`** (configurable `recording.wallclock-timestamps`, défaut `true`) : la C6N n'envoie pas de RTCP en TCP, audio et vidéo seraient sinon décalés de plusieurs heures. Contrepartie acceptée : lecture légèrement saccadée (images horodatées à la réception) |
 
 ### Décisions par défaut (prises faute de réponse explicite — modifiables)
 
@@ -153,6 +154,7 @@ recording:
   rtsp-transport: tcp
   socket-timeout: 10s           # option ffmpeg -timeout
   stall-timeout: 30s            # aucun progrès ffmpeg pendant ce délai → redémarrage
+  wallclock-timestamps: true    # -use_wallclock_as_timestamps 1 (synchro audio/vidéo, cf. décision 13)
   restart-backoff:
     initial: 2s
     max: 5m
@@ -265,7 +267,7 @@ storages:
 
 ```
 ffmpeg -hide_banner -loglevel warning
-  -rtsp_transport tcp -timeout 10000000
+  -rtsp_transport tcp -timeout 10000000 -use_wallclock_as_timestamps 1
   -i rtsp://admin:<mdp-url-encodé>@192.168.0.94:554/h264/ch1/main/av_stream
   -map 0:v:0 -map 0:a? -c copy
   -f segment -segment_time 60 -segment_atclocktime 1

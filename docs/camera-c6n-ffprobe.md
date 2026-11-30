@@ -51,3 +51,21 @@ salon_20261129_202903.mkv    278 660 octets   1,07 s  (fin de capture)
 - Les tests d'intégration ajoutent deux variantes de fausse caméra qui reproduisent la vraie C6N :
   **HEVC + AAC 16 kHz mono** et **HEVC sans audio**.
 - `-map 0:a?` reste indispensable : la piste audio dépend d'un réglage de la caméra.
+
+## Désynchronisation audio/vidéo en TCP (relevé du 2026-11-30)
+
+Avec l'audio activé et `-rtsp_transport tcp`, la caméra n'envoie pas de rapports RTCP (Sender Reports) :
+les horloges RTP audio et vidéo n'ont aucun lien, et ffmpeg ne peut pas les recaler. Dans les segments MKV,
+l'une des pistes démarre à 0 s et l'autre à plusieurs heures (35 745 s puis 87 766 s selon les essais), et
+chaque segment annonce une durée d'environ 24 h. Le décalage persiste pendant toute la capture.
+
+| Variante testée | Synchro | Vidéo |
+|---|---|---|
+| TCP, horodatage caméra | ❌ décalage de plusieurs heures | régulière |
+| UDP | ✅ (RTCP reçu) | ❌ pertes de paquets, images corrompues |
+| **TCP + `-use_wallclock_as_timestamps 1`** (retenu) | ✅ durées justes | horodatage à la réception : écart entre images de 1 à 327 ms (moyenne 67 ms), lecture légèrement saccadée |
+
+Décision du propriétaire : `-use_wallclock_as_timestamps 1`, configurable via `recording.wallclock-timestamps`.
+
+La caméra refuse aussi les connexions RTSP (« Invalid data found when processing input ») pendant
+environ une minute après une série de sessions rapprochées : le backoff de redémarrage du démon absorbe ce cas.
