@@ -5,7 +5,6 @@ import java.nio.file.Path;
 import org.jrtsptostorage.JRtspToStorageApplication;
 import org.jrtsptostorage.it.support.Tools;
 import org.jrtsptostorage.upload.UploadService;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -20,15 +19,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class DaemonStartupIT {
 
-    static {
-        // this class may run first in the JVM: keep the scheduler workaround effective for the other ITs
-        org.jrtsptostorage.it.support.VirtualThreadPinningWorkaround.apply();
-    }
-
     @Test
-    @Disabled("BUG: UploadService declares two constructors and none is @Autowired: Spring falls back to a default "
-            + "constructor and the context fails ('No default constructor found'), the daemon cannot start. "
-            + "Other ITs use UploadServiceBugWorkaround meanwhile.")
     void contextStartsWithShippedBeans(@TempDir Path dir) throws Exception {
         assumeTrue(Tools.available("ssh-keygen"), "ssh-keygen not installed");
         Path buffer = Files.createDirectories(dir.resolve("buffer"));

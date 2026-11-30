@@ -10,27 +10,19 @@ import org.jrtsptostorage.it.support.FakeCamera.Variant;
 import org.jrtsptostorage.it.support.LocalDirs;
 import org.jrtsptostorage.it.support.Segments;
 import org.jrtsptostorage.it.support.SftpServer;
-import org.jrtsptostorage.it.support.VirtualThreadPinningWorkaround;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
- * Uploads keep working when several cameras record. Reproduces the carrier starvation that the other ITs work around
- * (run alone with {@code -Dit.vthread-workaround=false -Dit.test=VirtualThreadPinningIT}): with
- * {@code nproc / 2 + 1} cameras, every virtual-thread carrier is pinned by the camera supervisors and ffmpeg runner
- * threads, so the upload workers never run and nothing reaches the storage until shutdown. On a Raspberry Pi 3
- * (4 cores) two cameras are enough.
+ * Regression test for virtual-thread carrier starvation: with {@code nproc / 2 + 1} cameras recording, segments of
+ * every camera are still uploaded (camera supervisors and ffmpeg runners used to pin every carrier, so uploads,
+ * scanner, buffer manager and alerts never ran; two cameras were enough on a Raspberry Pi 3).
  */
-@Disabled("BUG: virtual-thread pinning starves the daemon: CameraSupervisor.sleepPoll (synchronized + Object.wait) and "
-        + "the ffmpeg runner (Jaffree's synchronized ProcessHandler.execute -> Process.waitFor) each pin a carrier "
-        + "for the whole recording; with cameras >= nproc/2 uploads, scanner, buffer manager and alerts never run")
 class VirtualThreadPinningIT extends AbstractDaemonIT {
 
     static final int CAMERAS = Runtime.getRuntime().availableProcessors() / 2 + 1;
@@ -44,7 +36,6 @@ class VirtualThreadPinningIT extends AbstractDaemonIT {
 
     @BeforeAll
     static void startInfrastructure() {
-        assumeFalse(VirtualThreadPinningWorkaround.ENABLED, "run with -Dit.vthread-workaround=false");
         sftp = SftpServer.shared();
         for (int i = 0; i < CAMERAS; i++) {
             PUBLISHERS.add(FakeCamera.publisher(camera(i), Variant.H264_NO_AUDIO, DIRS.root()).start());
