@@ -22,7 +22,6 @@ import org.jrtsptostorage.it.support.SftpServer;
 import org.jrtsptostorage.it.support.Tools;
 import org.jrtsptostorage.util.ClockConfiguration;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -170,9 +169,6 @@ class RetentionIT extends AbstractDaemonIT {
 
     @Test
     @Order(3)
-    @Disabled("BUG (race): startup retention and startup live recovery run concurrently on the same SFTP storage; "
-            + "SftpVideoStorage.list (readDir iteration, ~line 535) lets a lazily thrown SSH_FX_NO_SUCH_FILE escape "
-            + "when retention deletes a directory being walked, so listLive aborts and orphans wait for the next cron")
     void leftoverLiveIsDeletedEvenWhileRetentionRunsAtStartup() throws IOException {
         await("leftover .live deleted").atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofMillis(500))
                 .until(() -> !sftp.listFiles().contains(leftoverKey + Segments.LIVE_SUFFIX));

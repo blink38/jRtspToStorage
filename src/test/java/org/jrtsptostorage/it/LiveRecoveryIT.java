@@ -18,7 +18,6 @@ import org.jrtsptostorage.it.support.SftpServer;
 import org.jrtsptostorage.it.support.Tools;
 import org.jrtsptostorage.util.ClockConfiguration;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -94,8 +93,6 @@ class LiveRecoveryIT extends AbstractDaemonIT {
 
     @Test
     @Order(2)
-    @Disabled("BUG: FfmpegRemuxer.java:48 redirectInput(Redirect.DISCARD) throws IllegalArgumentException "
-            + "'Redirect invalid for reading: WRITE' (DISCARD is output-only): every orphan .live repair fails")
     void orphanLiveSegmentIsRepairedIntoAReadableFinalSegment() {
         await("orphan .live repaired").atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofMillis(500))
                 .until(() -> {

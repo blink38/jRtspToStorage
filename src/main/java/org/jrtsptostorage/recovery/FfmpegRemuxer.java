@@ -45,7 +45,7 @@ public class FfmpegRemuxer {
                 "-i", input.toString(), "-map", "0", "-c", "copy", "-f", "matroska", output.toString());
         Process process = new ProcessBuilder(command)
                 .redirectErrorStream(true)
-                .redirectInput(ProcessBuilder.Redirect.DISCARD)
+                .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null")))
                 .start();
         AtomicReference<String> outputHolder = new AtomicReference<>("");
         Thread reader = Thread.ofPlatform().daemon().name("ffmpeg-remux-output").start(() -> {

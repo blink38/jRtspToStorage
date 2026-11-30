@@ -541,6 +541,13 @@ public class SftpVideoStorage implements LiveCapableStorage {
             if (e.getStatus() != SftpConstants.SSH_FX_NO_SUCH_FILE) {
                 throw e;
             }
+        } catch (RuntimeException e) {
+            // MINA reports errors raised while iterating (e.g. directory deleted concurrently by retention)
+            // as an unchecked wrapper: a vanished directory is simply empty
+            if (e.getCause() instanceof SftpException se && se.getStatus() == SftpConstants.SSH_FX_NO_SUCH_FILE) {
+                return List.of();
+            }
+            throw e;
         }
         return entries;
     }
