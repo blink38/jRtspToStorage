@@ -102,7 +102,8 @@ public class UploadStateStore {
             }
             return size;
         });
-        locks.remove(name);
+        // drop the lock entry only if nobody holds or waits for it, so concurrent callers never get two locks
+        locks.computeIfPresent(name, (n, l) -> l.isLocked() || l.hasQueuedThreads() ? l : null);
         return freed;
     }
 

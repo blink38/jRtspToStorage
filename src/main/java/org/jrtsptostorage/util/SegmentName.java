@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,7 +19,8 @@ public record SegmentName(String camera, LocalDateTime start) {
     /** ffmpeg output pattern suffix appended to {@code <dir>/<camera>}. */
     public static final String FFMPEG_PATTERN_SUFFIX = "_%Y%m%d_%H%M%S" + EXTENSION;
 
-    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+    private static final DateTimeFormatter TS =
+            DateTimeFormatter.ofPattern("uuuuMMdd_HHmmss").withResolverStyle(ResolverStyle.STRICT);
     private static final Pattern FILE = Pattern.compile("^([a-z0-9_-]+)_(\\d{8}_\\d{6})\\.mkv$");
 
     /** Parses a bare file name (no directory). Empty if it is not a segment name. */

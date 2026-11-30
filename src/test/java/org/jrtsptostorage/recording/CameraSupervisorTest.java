@@ -24,7 +24,6 @@ import org.jrtsptostorage.testsupport.MutableClock;
 import org.jrtsptostorage.testsupport.TestProps;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -539,7 +538,6 @@ class CameraSupervisorTest {
      * BUG: run() catches InterruptedException and calls forceStop() on {@code handle}, but runOnce() has already
      * reset {@code handle} to null in its finally block, so the running ffmpeg process is never killed.
      */
-    @Disabled("BUG: CameraSupervisor does not kill ffmpeg when its thread is interrupted (handle already null)")
     @Test
     void interruptionKillsFfmpeg() throws InterruptedException {
         start(TestProps.recording());

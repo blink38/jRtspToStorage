@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -75,7 +74,6 @@ class SegmentNameTest {
      * matches the file on disk: UploadStateStore.locate() cannot find it, the upload is dropped and the file stays
      * in the buffer/spool forever.
      */
-    @Disabled("BUG: SegmentName.parse accepts impossible dates (SMART resolver) and returns a different name")
     @ParameterizedTest
     @ValueSource(strings = {"salon_20260231_120000.mkv", "salon_20261129_240000.mkv"})
     void rejectsImpossibleDates(String file) {

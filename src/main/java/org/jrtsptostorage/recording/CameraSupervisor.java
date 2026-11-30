@@ -204,6 +204,10 @@ public class CameraSupervisor implements Runnable {
                 terminate(h);
             }
             return outcome;
+        } catch (InterruptedException e) {
+            // the handle is cleared below: kill ffmpeg here, otherwise the process would outlive the supervisor
+            h.forceStop();
+            throw e;
         } finally {
             handle = null;
         }
