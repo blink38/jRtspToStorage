@@ -57,4 +57,15 @@ class BackoffTest {
             assertThat(backoff.nextDelay()).isBetween(Duration.ofSeconds(2), Duration.ofMinutes(5));
         }
     }
+
+    @Test
+    void recorderListenerThreeArgumentCallbackDefaultsToTwoArguments() {
+        long[] seen = new long[2];
+        RecorderListener listener = (bytes, frames) -> {
+            seen[0] = bytes;
+            seen[1] = frames;
+        };
+        listener.onProgress(10, 20, 30);
+        assertThat(seen).containsExactly(10, 20);
+    }
 }
