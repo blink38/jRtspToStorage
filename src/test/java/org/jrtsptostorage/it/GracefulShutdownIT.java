@@ -21,10 +21,16 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import com.icegreen.greenmail.junit5.GreenMailExtension;
+import com.icegreen.greenmail.util.ServerSetupTest;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.jrtsptostorage.JRtspToStorageApplication;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -34,20 +40,21 @@ import static org.awaitility.Awaitility.await;
  * finalised (indexed, readable, as long as the recording) and either uploaded or kept in the disk spool — never left
  * in the RAM buffer.
  */
-class GracefulShutdownIT extends AbstractDaemonIT {
+@Testcontainers(disabledWithoutDocker = true)
+class GracefulShutdownIT {
+
+    @RegisterExtension
+    static final GreenMailExtension MAIL = new GreenMailExtension(ServerSetupTest.SMTP.dynamicPort())
+            .withPerMethodLifecycle(false);
 
     static final String CAMERA = "shutdown-cam";
     static final LocalDirs DIRS = LocalDirs.create("graceful-shutdown");
     static SftpServer sftp;
     static Publisher publisher;
 
-    @Autowired
-    ConfigurableApplicationContext context;
-    @Autowired
-    RecordingStatus recording;
-
     @BeforeAll
     static void startInfrastructure() {
+        AbstractDaemonIT.requireTools();
         sftp = SftpServer.shared();
         publisher = FakeCamera.publisher(CAMERA, Variant.HEVC_AAC.isAvailable() ? Variant.HEVC_AAC : Variant.H264_AAC,
                 DIRS.root()).start();
@@ -60,16 +67,34 @@ class GracefulShutdownIT extends AbstractDaemonIT {
         }
     }
 
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry r) {
+    /**
+     * The daemon is started with SpringApplication rather than {@code @SpringBootTest}: the test closes the context
+     * itself, which the Spring test context cache does not support.
+     */
+    static ConfigurableApplicationContext startDaemon() {
+        Map<String, Object> props = new LinkedHashMap<>();
+        DynamicPropertyRegistry r = (name, value) -> props.put(name, value.get());
         DaemonProperties.common(r, DIRS, MAIL);
         DaemonProperties.sftp(r, "nas", sftp, sftp.knownHosts());
         DaemonProperties.camera(r, CAMERA, CAMERA, List.of("nas"));
+        return new SpringApplicationBuilder(JRtspToStorageApplication.class)
+                .run(props.entrySet().stream().map(e -> "--" + e.getKey() + "=" + e.getValue())
+                        .toArray(String[]::new));
     }
 
     @Test
     @Order(1)
     void lastSegmentIsFinalisedOnShutdown() {
+        ConfigurableApplicationContext context = startDaemon();
+        try {
+            stopDuringASegmentAndCheckIt(context);
+        } finally {
+            context.close(); // no-op once closed by the test
+        }
+    }
+
+    private void stopDuringASegmentAndCheckIt(ConfigurableApplicationContext context) {
+        RecordingStatus recording = context.getBean(RecordingStatus.class);
         await("a segment uploaded").atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofSeconds(1))
                 .until(() -> !Segments.finalKeys(sftp.listFiles(), CAMERA).isEmpty());
         // stop in the middle of a segment that has been recording for a few seconds
@@ -81,8 +106,8 @@ class GracefulShutdownIT extends AbstractDaemonIT {
                         .orElse(false));
         SegmentName last = SegmentName.parse(recording.activeSegment(CAMERA).orElseThrow()).orElseThrow();
 
-        context.close();
         LocalDateTime closedAt = LocalDateTime.now();
+        context.close();
 
         String key = RemotePathResolver.remoteKey(last);
         Path spooled = DIRS.spool().resolve(CAMERA).resolve(last.fileName());
