@@ -62,7 +62,7 @@ import lombok.extern.log4j.Log4j2;
 public class UploadService implements CompletedSegmentSink, SmartLifecycle {
 
     /** Total time given to uploads on shutdown (systemd TimeoutStopSec is 60 s and recording stops first). */
-    static final Duration DRAIN_TIMEOUT = Duration.ofSeconds(40);
+    static final Duration DRAIN_TIMEOUT = Duration.ofSeconds(30);
 
     private final BackoffProperties backoff;
     private final StorageRegistry registry;

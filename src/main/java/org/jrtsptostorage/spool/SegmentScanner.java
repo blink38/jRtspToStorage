@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class SegmentScanner implements SmartLifecycle {
 
-    static final int PHASE = LifecyclePhases.UPLOAD + 1;
+    static final int PHASE = LifecyclePhases.SCANNER;
 
     private final CameraProperties cameras;
     private final SpoolProperties spool;
