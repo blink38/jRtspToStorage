@@ -207,7 +207,7 @@ class ConfigurationValidatorTest {
     void missingType() {
         storages.put("other", new StorageConfig(null, null, null, 22, null, null, null, null, null, null, null, null,
                 null, null, false));
-        assertThat(errors()).containsExactly("storages.other.type is required (ssh or minio)");
+        assertThat(errors()).containsExactly("storages.other.type is required (ssh, minio or local)");
     }
 
     @Test
@@ -264,6 +264,31 @@ class ConfigurationValidatorTest {
         storages.put("minio-local", new StorageConfig(m.type(), null, null, 22, null, null, null, null, null, value,
                 m.endpoint(), m.bucket(), m.accessKey(), m.secretKey(), true));
         assertThat(errors()).containsExactly("storages.minio-local.live-streaming is not supported for minio storages");
+    }
+
+    @Test
+    void localStorageIsValidEvenWhenTheDirectoryIsMissing() {
+        // a missing directory (disk not mounted) is not a configuration error: the storage is just unreachable
+        storages.put("ssd", TestProps.local("/mnt/ssd-not-mounted/jrtsp"));
+        assertThat(errors()).isEmpty();
+        assertThat(storages.get("ssd").liveStreamingEnabled()).isFalse();
+    }
+
+    @Test
+    void localStorageRequiresAnAbsoluteBasePath() {
+        storages.put("ssd", TestProps.local(null));
+        storages.put("rel", TestProps.local("videos"));
+        assertThat(errors()).containsExactly(
+                "storages.ssd.base-path is required",
+                "storages.rel.base-path must be an absolute path");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void liveStreamingForbiddenOnLocal(boolean value) {
+        storages.put("ssd", new StorageConfig(StorageType.LOCAL, null, null, 22, null, null, null, null, "/mnt/ssd",
+                value, null, null, null, null, false));
+        assertThat(errors()).containsExactly("storages.ssd.live-streaming is not supported for local storages");
     }
 
     @Test

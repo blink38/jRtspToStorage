@@ -121,3 +121,11 @@ storages:
     secret-key: ${MINIO_SECRET_KEY}
     create-bucket: true                # crée le bucket s'il n'existe pas
     retention-days: 15
+  # Démon exécuté sur le serveur qui porte le disque : stockage dans un répertoire local.
+  # base-path doit être un SOUS-répertoire du point de montage, créé à la main (chown jrtsp:jrtsp) :
+  # le démon ne le crée jamais, donc si le disque n'est pas monté les segments vont au spool au lieu
+  # de remplir la carte SD. L'ajouter aussi à ReadWritePaths (systemctl edit jrtsp, voir README).
+  # ssd:
+  #   type: local                      # segments terminés uniquement (live-streaming interdit)
+  #   base-path: /mnt/ssd/jrtsp
+  #   retention-days: 60

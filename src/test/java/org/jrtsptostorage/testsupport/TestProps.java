@@ -96,6 +96,11 @@ public final class TestProps {
                 "http://192.168.0.11:9000", "cameras", "access", "secret-key", true);
     }
 
+    public static StorageConfig local(String basePath) {
+        return new StorageConfig(StorageType.LOCAL, null, null, 22, null, null, null, null, basePath, null,
+                null, null, null, null, false);
+    }
+
     public static StorageConfig withRetention(StorageConfig c, Integer days) {
         return new StorageConfig(c.type(), days, c.host(), c.port(), c.user(), c.privateKey(),
                 c.privateKeyPassphrase(), c.knownHosts(), c.basePath(), c.liveStreaming(), c.endpoint(), c.bucket(),

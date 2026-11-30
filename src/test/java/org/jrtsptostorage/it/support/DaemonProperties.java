@@ -82,4 +82,10 @@ public final class DaemonProperties {
         r.add(p + ".secret-key", server::secretKey);
         r.add(p + ".create-bucket", () -> "true");
     }
+
+    public static void local(DynamicPropertyRegistry r, String name, Path basePath) {
+        String p = "storages." + name;
+        r.add(p + ".type", () -> "local");
+        r.add(p + ".base-path", basePath::toString);
+    }
 }

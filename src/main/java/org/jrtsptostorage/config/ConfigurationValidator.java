@@ -85,7 +85,7 @@ public class ConfigurationValidator implements InitializingBean {
                 errors.add(p + ": storage name must match " + NAME.pattern());
             }
             if (s.type() == null) {
-                errors.add(p + ".type is required (ssh or minio)");
+                errors.add(p + ".type is required (ssh, minio or local)");
                 continue;
             }
             if (s.retentionDays() != null && s.retentionDays() < 1) {
@@ -94,6 +94,7 @@ public class ConfigurationValidator implements InitializingBean {
             switch (s.type()) {
                 case SSH -> validateSsh(p, s, errors);
                 case MINIO -> validateMinio(p, s, errors);
+                case LOCAL -> validateLocal(p, s, errors);
             }
         }
         if (retention.defaultRetentionDays() < 1) {
@@ -119,6 +120,16 @@ public class ConfigurationValidator implements InitializingBean {
         require(p + ".secret-key", s.secretKey(), errors);
         if (s.liveStreaming() != null) {
             errors.add(p + ".live-streaming is not supported for minio storages");
+        }
+    }
+
+    private void validateLocal(String p, StorageConfig s, List<String> errors) {
+        require(p + ".base-path", s.basePath(), errors);
+        if (s.basePath() != null && !s.basePath().isBlank() && !Path.of(s.basePath()).isAbsolute()) {
+            errors.add(p + ".base-path must be an absolute path");
+        }
+        if (s.liveStreaming() != null) {
+            errors.add(p + ".live-streaming is not supported for local storages");
         }
     }
 

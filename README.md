@@ -1,7 +1,7 @@
 # jRtspToStorage
 
 Démon Java (Spring Boot) qui **enregistre en continu, 24 h/24**, les flux RTSP de caméras **EZVIZ C6N** et
-envoie les vidéos vers des stockages **situés dans la maison** (NAS en SFTP, MinIO), sans passer par le cloud
+envoie les vidéos vers des stockages **situés dans la maison** (NAS en SFTP, MinIO, ou disque local), sans passer par le cloud
 EZVIZ. Il tourne sur un **Raspberry Pi 3** caché, lancé par systemd.
 
 - Segments **MKV** de 1 min (configurable), sans ré-encodage (`ffmpeg -c copy`).
@@ -152,6 +152,39 @@ Test depuis le Pi : `sudo -u jrtsp sftp -i /etc/jrtsp/id_ed25519 -o UserKnownHos
 - Mettre les clés dans `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` de `/etc/jrtsp/jrtsp.env`.
 - Ne pas configurer en plus une règle d'expiration (*lifecycle*) MinIO plus courte que `retention-days`.
 - Pas d'envoi au fil de l'eau vers MinIO : seuls les segments terminés y sont envoyés.
+
+### Disque local (démon sur le serveur de stockage)
+
+Le démon peut tourner directement sur la machine qui porte le disque (par exemple un Raspberry Pi avec un SSD
+en SATA), sans Pi supplémentaire : stockage de type `local`.
+
+```yaml
+storages:
+  ssd:
+    type: local
+    base-path: /mnt/ssd/jrtsp      # sous-répertoire du point de montage
+    retention-days: 60
+```
+
+```bash
+# Le disque est monté sur /mnt/ssd (entrée dans /etc/fstab, de préférence avec nofail)
+sudo mkdir /mnt/ssd/jrtsp
+sudo chown jrtsp:jrtsp /mnt/ssd/jrtsp
+# Le service n'a accès en écriture qu'à /var/lib/jrtsp : autoriser le répertoire des vidéos
+sudo systemctl edit jrtsp
+#   [Service]
+#   ReadWritePaths=/mnt/ssd/jrtsp
+sudo systemctl restart jrtsp
+```
+
+- **Le démon ne crée jamais `base-path`**. Si le disque n'est pas monté, `/mnt/ssd/jrtsp` n'existe pas : le
+  stockage est considéré injoignable, les segments vont dans le spool et une alerte est envoyée, au lieu de
+  remplir la carte SD. D'où l'importance de pointer un **sous-répertoire** du point de montage, pas
+  `/mnt/ssd` lui-même.
+- Le tampon reste en RAM (tmpfs) : seuls les segments terminés sont écrits sur le disque (pas de `.live`),
+  ce qui limite les écritures.
+- Le spool de secours peut rester sur la carte SD (`/var/lib/jrtsp/spool`) : il ne sert que si le disque est
+  absent ou défaillant.
 
 ## Construire
 

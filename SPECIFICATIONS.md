@@ -36,6 +36,7 @@ et envoie des **alertes par e-mail**.
 | 11 | Tampon avant envoi | **En mémoire** : tmpfs (disque virtuel en RAM) de **200 Mo**, configurable. **Disque local uniquement en secours** (stockage injoignable ou tampon trop rempli) |
 | 12 | Envoi en continu | **Pour les stockages SSH** : le segment en cours est envoyé au fil de l'eau (`.live`), puis remplacé par la version finale indexée. MinIO : envoi du segment terminé uniquement |
 | 13 | Horodatage | **`-use_wallclock_as_timestamps 1`** (configurable `recording.wallclock-timestamps`, défaut `true`) : la C6N n'envoie pas de RTCP en TCP, audio et vidéo seraient sinon décalés de plusieurs heures. Contrepartie acceptée : lecture légèrement saccadée (images horodatées à la réception) |
+| 14 | Stockage local | Type **`local`** : un répertoire du serveur qui exécute le démon (ex. Pi de stockage avec SSD en SATA/USB). Segments **terminés** uniquement (pas de `.live`), écriture atomique. Le démon **ne crée jamais** `base-path` : disque non monté ⇒ stockage injoignable ⇒ spool |
 
 ### Décisions par défaut (prises faute de réponse explicite — modifiables)
 
@@ -115,7 +116,8 @@ org.jrtsptostorage
 ├── storage/       VideoStorage (interface), LiveCapableStorage (interface), StorageRegistry,
 │                  RemotePathResolver, StorageException
 │   ├── ssh/       SftpVideoStorage (MINA SSHD, implémente aussi LiveCapableStorage)
-│   └── minio/     MinioVideoStorage (SDK MinIO)
+│   ├── minio/     MinioVideoStorage (SDK MinIO)
+│   └── local/     LocalVideoStorage (répertoire local, java.nio)
 ├── upload/        UploadService, LiveSshStreamer
 ├── recovery/      LiveSegmentRecovery (réparation des .live orphelins)
 ├── retention/     RetentionService
@@ -240,15 +242,21 @@ storages:
     secret-key: ${MINIO_SECRET_KEY}
     create-bucket: true
     retention-days: 15
+  ssd:
+    type: local                   # répertoire du serveur qui exécute le démon
+    base-path: /mnt/ssd/jrtsp     # sous-répertoire du point de montage, jamais créé par le démon
+    retention-days: 60
 ```
 
 ### Règles de validation (au démarrage, échec explicite si invalide)
 - Nom de caméra et nom de stockage : `^[a-z0-9_-]+$`.
 - Chaque caméra a au moins un stockage ; chaque stockage référencé existe dans `storages`.
-- `type` ∈ {`ssh`, `minio`} ; champs obligatoires selon le type.
+- `type` ∈ {`ssh`, `minio`, `local`} ; champs obligatoires selon le type (`local` : `base-path`, chemin absolu).
 - URL commençant par `rtsp://` ; ne doit **pas** contenir d'identifiants (ils sont dans `user`/`password`).
 - `segment-duration` entre 10 s et 1 h ; `retention-days` ≥ 1.
-- `live-streaming` interdit (erreur de validation) sur un stockage `minio`.
+- `live-streaming` interdit (erreur de validation) sur un stockage `minio` ou `local`.
+- `base-path` d'un stockage `local` absent au démarrage : pas une erreur (disque non monté) ; avertissement, le
+  stockage est injoignable et les segments vont au spool.
 - Seuils du tampon : `recovery-threshold` < `fallback-threshold` < `emergency-threshold` ≤ 100.
 - Le répertoire `buffer.directory` doit exister et être accessible en écriture ; avertissement (log WARN) s'il
   n'est pas un tmpfs (détection via `/proc/mounts`).
@@ -366,6 +374,19 @@ public interface VideoStorage {
 - `putObject` avec `Content-Type: video/x-matroska` (atomique côté S3).
 - Rétention : lister par préfixe `<camera>/`, déduire la date de la clé, suppression par lots (`removeObjects`).
 
+### Local — `LocalVideoStorage` (java.nio)
+- Pour exécuter le démon directement sur le serveur qui porte les disques (pas de Pi supplémentaire).
+- Le tampon reste en tmpfs : ffmpeg n'écrit jamais directement sur le disque de stockage.
+- Envoi atomique : copie vers `<nom>.part` dans le répertoire final, `fsync`, vérification de la taille,
+  puis renommage atomique (`ATOMIC_MOVE`).
+- `base-path` n'est **jamais créé** par le démon (les sous-répertoires `<camera>/AAAA/MM/JJ` le sont) :
+  le placer dans un sous-répertoire du point de montage (`/mnt/ssd/jrtsp`, pas `/mnt/ssd`). Disque non monté
+  ⇒ répertoire absent ⇒ `isReachable()` faux ⇒ spool + alerte, au lieu de remplir la carte SD.
+- Joignable = `base-path` existe, est un répertoire et est accessible en écriture.
+- Clés normalisées et confinées sous `base-path` (refus de `..`).
+- Rétention : même parcours `<camera>/AAAA/MM/JJ` que SSH, date tirée du chemin, répertoires vides supprimés.
+- systemd (`ProtectSystem=strict`) : ajouter `base-path` à `ReadWritePaths` via `systemctl edit jrtsp`.
+
 ---
 
 ## 9. Rétention (`RetentionService`)
@@ -407,7 +428,7 @@ Fichiers à fournir dans `deploy/` :
   - `ExecStart=/usr/bin/java -Xmx192m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -jar /opt/jrtsp/jrtsp-to-storage.jar --spring.config.additional-location=file:/etc/jrtsp/application.yml`
   - `Restart=always`, `RestartSec=10`, `TimeoutStopSec=60`
   - Durcissement : `NoNewPrivileges=true`, `ProtectSystem=strict`, `ProtectHome=true`, `PrivateTmp=true`,
-    `ReadWritePaths=/var/lib/jrtsp`
+    `ReadWritePaths=/var/lib/jrtsp` (plus le `base-path` des stockages `local`, via un override)
 - `jrtsp.env.example`
 - `application.yml.example` (exemple de la section 5)
 - `install.sh` : crée l'utilisateur `jrtsp`, les répertoires (`/opt/jrtsp`, `/etc/jrtsp`, `/var/lib/jrtsp/spool`),
