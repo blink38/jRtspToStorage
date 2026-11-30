@@ -26,3 +26,10 @@
 - `storage/VideoStorage`, `LiveCapableStorage`, `VideoStorageFactory`, `StorageRegistry`, `StorageException`, `RemoteFile`.
 - `event/*`: Spring application events; producers publish via `ApplicationEventPublisher`, `alerting` consumes.
 - `config/LifecyclePhases`: recording stops before uploads drain.
+
+## Threads (JDK 21)
+- Virtual threads pin their carrier inside `synchronized` waits and `Process.waitFor()` (Jaffree's
+  `ProcessHandler.execute()` is `synchronized`). On a 4-core Pi 3, 2 cameras would pin every carrier.
+- Long-blocking work therefore runs on platform threads: camera supervisors, ffmpeg runners, remux readers,
+  upload workers, mail sender, startup live recovery. Virtual threads only for short tasks (scanner, buffer manager,
+  retention startup, SFTP probe).

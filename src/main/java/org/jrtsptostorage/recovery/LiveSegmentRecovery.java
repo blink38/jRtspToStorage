@@ -63,7 +63,7 @@ public class LiveSegmentRecovery {
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {
         if (properties.enabled() && properties.onStartup()) {
-            Thread.ofVirtual().name("live-recovery-startup").start(this::runSafely);
+            Thread.ofPlatform().daemon().name("live-recovery-startup").start(this::runSafely);
         }
     }
 

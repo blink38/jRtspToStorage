@@ -82,6 +82,7 @@ public class UploadService implements CompletedSegmentSink, SmartLifecycle {
     private volatile boolean accepting = true;
     private volatile boolean running;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public UploadService(UploadProperties properties, StorageRegistry registry, UploadStateStore store,
             ApplicationEventPublisher publisher, Clock clock) {
         this(properties, registry, store, publisher, clock, DRAIN_TIMEOUT);
@@ -97,7 +98,7 @@ public class UploadService implements CompletedSegmentSink, SmartLifecycle {
         this.drainTimeout = drainTimeout;
         int parallelism = properties.parallelism();
         this.workers = new ThreadPoolExecutor(parallelism, parallelism, 0L, TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>(), Thread.ofVirtual().name("upload-", 0).factory());
+                new LinkedBlockingQueue<>(), Thread.ofPlatform().daemon().name("upload-", 0).factory());
         ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(1,
                 Thread.ofPlatform().daemon().name("upload-retry").factory());
         scheduler.setRemoveOnCancelPolicy(true);

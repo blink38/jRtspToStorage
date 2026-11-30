@@ -37,7 +37,7 @@ public class MailAlertNotifier implements AlertNotifier, DisposableBean {
     private final ObjectProvider<JavaMailSender> mailSender;
     private final AlertingProperties properties;
     private final ExecutorService sender =
-            Executors.newSingleThreadExecutor(Thread.ofVirtual().name("alert-mail").factory());
+            Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("alert-mail").factory());
     private volatile String hostName;
 
     public MailAlertNotifier(ObjectProvider<JavaMailSender> mailSender, AlertingProperties properties) {

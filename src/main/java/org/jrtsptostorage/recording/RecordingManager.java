@@ -52,7 +52,7 @@ public class RecordingManager implements SmartLifecycle, RecordingStatus {
             CameraSupervisor supervisor = new CameraSupervisor(name, config.flux(), recording,
                     alerting.cameraOfflineAfter(), recorder, outputs, events, clock, POLL_INTERVAL);
             supervisors.put(name, supervisor);
-            threads.put(name, Thread.ofVirtual().name("camera-" + name).start(supervisor));
+            threads.put(name, Thread.ofPlatform().name("camera-" + name).start(supervisor));
             log.info("Camera {}: recording started", name);
         });
         running = true;

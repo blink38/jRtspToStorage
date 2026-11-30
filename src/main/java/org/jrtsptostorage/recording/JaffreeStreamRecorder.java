@@ -33,7 +33,7 @@ public class JaffreeStreamRecorder implements StreamRecorder {
         ffmpeg.setProgressListener(progress -> relay(camera, listener, progress));
 
         FFmpegResultFuture future = ffmpeg.executeAsync(
-                runnable -> Thread.ofVirtual().name("ffmpeg-" + camera).start(runnable));
+                runnable -> Thread.ofPlatform().daemon().name("ffmpeg-" + camera).start(runnable));
 
         CompletableFuture<Void> completion = new CompletableFuture<>();
         future.toCompletableFuture().whenComplete((result, error) -> {

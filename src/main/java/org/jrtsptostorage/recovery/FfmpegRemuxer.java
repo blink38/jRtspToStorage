@@ -48,7 +48,7 @@ public class FfmpegRemuxer {
                 .redirectInput(ProcessBuilder.Redirect.DISCARD)
                 .start();
         AtomicReference<String> outputHolder = new AtomicReference<>("");
-        Thread reader = Thread.ofVirtual().name("ffmpeg-remux-output").start(() -> {
+        Thread reader = Thread.ofPlatform().daemon().name("ffmpeg-remux-output").start(() -> {
             try (InputStream in = process.getInputStream()) {
                 outputHolder.set(readBounded(in));
             } catch (IOException ignored) {
