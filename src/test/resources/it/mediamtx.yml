@@ -1,0 +1,28 @@
+# Fake camera RTSP server for integration tests (bluenviron/mediamtx 1.9.x). Test-only credentials.
+logLevel: info
+rtsp: yes
+protocols: [tcp]
+rtmp: no
+hls: no
+webrtc: no
+srt: no
+api: no
+metrics: no
+pprof: no
+playback: no
+authMethod: internal
+authInternalUsers:
+  # local ffmpeg publishers
+  - user: publisher
+    pass: publisher-secret
+    ips: []
+    permissions:
+      - action: publish
+  # the daemon under test, like the real camera's admin account
+  - user: admin
+    pass: "Cam@Pass#42!"
+    ips: []
+    permissions:
+      - action: read
+paths:
+  all_others:
