@@ -22,3 +22,5 @@ target/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+apps.yml
