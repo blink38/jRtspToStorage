@@ -83,3 +83,58 @@ logging:
     com.github.kokorin.jaffree: WARN
     com.github.kokorin.jaffree.process.BaseStdReader: OFF
     com.github.kokorin.jaffree.process.LoggingStdReader: OFF
+
+# ---------------------------------------------------------------------------------------------------------------
+# Examples (commented out): one camera per available storage type. The real configuration goes in
+# /etc/jrtsp/application.yml; secrets (${...}) are defined in /etc/jrtsp/jrtsp.env.
+# Names (cameras and storages): lowercase letters, digits, _ or -. A camera may list several storages.
+# ---------------------------------------------------------------------------------------------------------------
+#camera:
+#  flux:
+#    # Camera recorded to a NAS over SSH/SFTP
+#    salon:
+#      flux:
+#        url: rtsp://192.168.0.94:554/h264/ch1/main/av_stream   # WITHOUT credentials
+#        user: admin
+#        password: ${CAM_SALON_PASSWORD}
+#      storages: [nas-cache]
+#    # Camera recorded to a MinIO (S3) bucket
+#    entree:
+#      flux:
+#        url: rtsp://192.168.0.95:554/h264/ch1/main/av_stream
+#        user: admin
+#        password: ${CAM_ENTREE_PASSWORD}
+#      storages: [minio-local]
+#    # Camera recorded to a local directory (daemon running on the storage server)
+#    jardin:
+#      flux:
+#        url: rtsp://192.168.0.96:554/h264/ch1/main/av_stream
+#        user: admin
+#        password: ${CAM_JARDIN_PASSWORD}
+#      storages: [ssd]
+#
+#storages:
+#  nas-cache:
+#    type: ssh                                  # SFTP, private key authentication only
+#    host: 192.168.0.10
+#    port: 22
+#    user: jrtsp
+#    private-key: /etc/jrtsp/id_ed25519         # 600, owned by jrtsp
+#    private-key-passphrase: ${SSH_KEY_PASSPHRASE:}   # optional
+#    known-hosts: /etc/jrtsp/known_hosts        # strict host key check (ssh-keyscan)
+#    base-path: /data/videos                    # directory on the NAS
+#    retention-days: 30
+#    live-streaming: true                       # segment being recorded streamed as .live (default true)
+#  minio-local:
+#    type: minio                                # finished segments only (live-streaming not allowed)
+#    endpoint: http://192.168.0.11:9000
+#    bucket: cameras
+#    access-key: ${MINIO_ACCESS_KEY}
+#    secret-key: ${MINIO_SECRET_KEY}
+#    create-bucket: true                        # creates the bucket if missing
+#    retention-days: 15
+#  ssd:
+#    type: local                                # finished segments only (live-streaming not allowed)
+#    base-path: /mnt/ssd/jrtsp                  # sub-directory of the mount point, never created by the daemon;
+#                                               # chown jrtsp:jrtsp, then rerun deploy/install.sh (ReadWritePaths)
+#    retention-days: 60
