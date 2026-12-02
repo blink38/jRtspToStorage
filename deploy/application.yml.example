@@ -124,7 +124,7 @@ storages:
   # Démon exécuté sur le serveur qui porte le disque : stockage dans un répertoire local.
   # base-path doit être un SOUS-répertoire du point de montage, créé à la main (chown jrtsp:jrtsp) :
   # le démon ne le crée jamais, donc si le disque n'est pas monté les segments vont au spool au lieu
-  # de remplir la carte SD. L'ajouter aussi à ReadWritePaths (systemctl edit jrtsp, voir README).
+  # de remplir la carte SD. Relancer deploy/install.sh ensuite : il ouvre base-path en écriture (ReadWritePaths).
   # ssd:
   #   type: local                      # segments terminés uniquement (live-streaming interdit)
   #   base-path: /mnt/ssd/jrtsp

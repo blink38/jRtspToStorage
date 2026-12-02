@@ -44,6 +44,7 @@ ProtectHome=true
 PrivateTmp=true
 # Seule zone accessible en écriture : tampon (tmpfs) + spool disque.
 # Si le spool est placé ailleurs (ex. /mnt/usb/jrtsp-spool), ajouter ce chemin via `systemctl edit jrtsp`.
+# Les base-path des stockages « type: local » sont ajoutés par install.sh (jrtsp.service.d/local-storage.conf).
 ReadWritePaths=/var/lib/jrtsp
 
 [Install]

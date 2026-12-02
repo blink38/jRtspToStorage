@@ -170,12 +170,16 @@ storages:
 # Le disque est monté sur /mnt/ssd (entrée dans /etc/fstab, de préférence avec nofail)
 sudo mkdir /mnt/ssd/jrtsp
 sudo chown jrtsp:jrtsp /mnt/ssd/jrtsp
-# Le service n'a accès en écriture qu'à /var/lib/jrtsp : autoriser le répertoire des vidéos
-sudo systemctl edit jrtsp
-#   [Service]
-#   ReadWritePaths=/mnt/ssd/jrtsp
-sudo systemctl restart jrtsp
+# Après avoir déclaré le stockage dans /etc/jrtsp/application.yml :
+sudo deploy/install.sh
 ```
+
+Le service n'a accès en écriture qu'à `/var/lib/jrtsp`. `install.sh` lit les stockages `type: local` de
+`application.yml` et génère `/etc/systemd/system/jrtsp.service.d/local-storage.conf`
+(`ReadWritePaths=-/mnt/ssd/jrtsp`). **Relancer `install.sh` après tout ajout ou changement de `base-path`.**
+Le `-` permet au service de démarrer même si le disque n'est pas monté. Si le disque n'a été monté qu'après
+le démarrage du service et que le stockage reste injoignable, un `sudo systemctl restart jrtsp` suffit.
+Le `base-path` ne doit contenir ni espace ni caractère spécial (lettres, chiffres, `._/@+-`).
 
 - **Le démon ne crée jamais `base-path`**. Si le disque n'est pas monté, `/mnt/ssd/jrtsp` n'existe pas : le
   stockage est considéré injoignable, les segments vont dans le spool et une alerte est envoyée, au lieu de

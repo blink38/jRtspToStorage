@@ -18,6 +18,10 @@ readonly BUFFER_DIR=${VAR_DIR}/buffer
 readonly UNIT_DIR=/etc/systemd/system
 readonly SERVICE_UNIT=jrtsp.service
 readonly MOUNT_UNIT=var-lib-jrtsp-buffer.mount
+# Drop-in géré par ce script (régénéré à chaque exécution) : ReadWritePaths des stockages de type local.
+# Les personnalisations manuelles vont dans override.conf (systemctl edit jrtsp), jamais écrasé.
+readonly DROPIN_DIR=${UNIT_DIR}/${SERVICE_UNIT}.d
+readonly LOCAL_STORAGE_DROPIN=${DROPIN_DIR}/local-storage.conf
 readonly JAVA_BIN=/usr/bin/java
 readonly MIN_JAVA_VERSION=21
 
@@ -142,6 +146,84 @@ fix_permissions() {
     fi
 }
 
+# base-path des stockages « type: local » de application.yml, un par ligne. Lit le sous-ensemble YAML
+# utilisé par la configuration (section racine « storages: », un bloc indenté par stockage).
+local_storage_paths() {
+    awk '
+        function unquote(v) {
+            sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v)
+            if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
+            return v
+        }
+        function flush() {
+            if (in_storage && tolower(type) == "local" && path != "") print path
+            in_storage = 0; type = ""; path = ""
+        }
+        /^[[:space:]]*(#.*)?$/ { next }
+        {
+            line = $0
+            sub(/[[:space:]]+#.*$/, "", line)
+            match(line, /^ */); indent = RLENGTH
+            if (indent == 0) {
+                flush(); in_storages = (line ~ /^storages:[[:space:]]*$/); child = -1; next
+            }
+            if (!in_storages) next
+            if (child < 0) child = indent
+            if (indent <= child) { flush(); in_storage = 1; next }
+            if (line ~ /^[[:space:]]*type:/) { sub(/^[[:space:]]*type:/, "", line); type = unquote(line) }
+            else if (line ~ /^[[:space:]]*(base-path|basePath|base_path):/) {
+                sub(/^[[:space:]]*[A-Za-z_-]+:/, "", line); path = unquote(line)
+            }
+        }
+        END { flush() }
+    ' "${ETC_DIR}/application.yml"
+}
+
+# Le service (ProtectSystem=strict) n'écrit que dans /var/lib/jrtsp : ouvre en écriture le base-path de
+# chaque stockage local. Préfixe « - » : un chemin absent au démarrage (disque non monté) est ignoré au lieu
+# d'empêcher le service de démarrer ; le stockage est alors injoignable et les segments vont au spool.
+configure_local_storages() {
+    local paths=() path
+    while read -r path; do
+        [[ -z ${path} ]] && continue
+        if [[ ! ${path} =~ ^/[A-Za-z0-9._/@+-]*$ ]]; then
+            warn "stockage local ignoré pour ReadWritePaths : base-path « ${path} » doit être un chemin absolu sans espace ni caractère spécial."
+            continue
+        fi
+        paths+=("${path%/}")
+    done < <(local_storage_paths)
+
+    if ((${#paths[@]} == 0)); then
+        if [[ -e ${LOCAL_STORAGE_DROPIN} ]]; then
+            info "Aucun stockage local : suppression de ${LOCAL_STORAGE_DROPIN}"
+            rm -f -- "${LOCAL_STORAGE_DROPIN}"
+            rmdir --ignore-fail-on-non-empty -- "${DROPIN_DIR}" 2>/dev/null || true
+        fi
+        return 0
+    fi
+
+    info "Stockages locaux : accès en écriture pour ${paths[*]}"
+    install -d -m 755 -o root -g root "${DROPIN_DIR}"
+    {
+        echo "# Généré par deploy/install.sh à partir des stockages « type: local » de ${ETC_DIR}/application.yml."
+        echo "# Ne pas modifier : relancer install.sh après un changement de base-path."
+        echo "[Service]"
+        printf 'ReadWritePaths=-%s\n' "${paths[@]}"
+    } >"${LOCAL_STORAGE_DROPIN}"
+    chmod 644 "${LOCAL_STORAGE_DROPIN}"
+
+    for path in "${paths[@]}"; do
+        if [[ ! -d ${path} ]]; then
+            warn "${path} n'existe pas (disque non monté ?). Le démon ne le crée jamais ; une fois le disque monté :
+  sudo mkdir ${path} && sudo chown ${SERVICE_USER}:${SERVICE_GROUP} ${path}"
+        elif ! runuser -u "${SERVICE_USER}" -- test -w "${path}"; then
+            warn "${path} n'est pas accessible en écriture par ${SERVICE_USER} : sudo chown ${SERVICE_USER}:${SERVICE_GROUP} ${path}"
+        elif [[ $(findmnt -n -o TARGET --target "${path}") == / ]]; then
+            warn "${path} est sur le système racine (carte SD ?) et non sur un disque monté : vérifier base-path."
+        fi
+    done
+}
+
 enable_units() {
     info "Activation des unités systemd"
     systemctl daemon-reload
@@ -195,6 +277,7 @@ main() {
     create_directories
     install_files
     fix_permissions
+    configure_local_storages
     enable_units
 
     if check_configuration; then

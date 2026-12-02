@@ -385,7 +385,8 @@ public interface VideoStorage {
 - Joignable = `base-path` existe, est un répertoire et est accessible en écriture.
 - Clés normalisées et confinées sous `base-path` (refus de `..`).
 - Rétention : même parcours `<camera>/AAAA/MM/JJ` que SSH, date tirée du chemin, répertoires vides supprimés.
-- systemd (`ProtectSystem=strict`) : ajouter `base-path` à `ReadWritePaths` via `systemctl edit jrtsp`.
+- systemd (`ProtectSystem=strict`) : `install.sh` génère le drop-in `jrtsp.service.d/local-storage.conf`
+  avec `ReadWritePaths=-<base-path>` pour chaque stockage `local` (`-` : chemin absent toléré au démarrage).
 
 ---
 
@@ -428,11 +429,12 @@ Fichiers à fournir dans `deploy/` :
   - `ExecStart=/usr/bin/java -Xmx192m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -jar /opt/jrtsp/jrtsp-to-storage.jar --spring.config.additional-location=file:/etc/jrtsp/application.yml`
   - `Restart=always`, `RestartSec=10`, `TimeoutStopSec=60`
   - Durcissement : `NoNewPrivileges=true`, `ProtectSystem=strict`, `ProtectHome=true`, `PrivateTmp=true`,
-    `ReadWritePaths=/var/lib/jrtsp` (plus le `base-path` des stockages `local`, via un override)
+    `ReadWritePaths=/var/lib/jrtsp` (plus le `base-path` des stockages `local`, drop-in généré par `install.sh`)
 - `jrtsp.env.example`
 - `application.yml.example` (exemple de la section 5)
 - `install.sh` : crée l'utilisateur `jrtsp`, les répertoires (`/opt/jrtsp`, `/etc/jrtsp`, `/var/lib/jrtsp/spool`),
-  copie jar et fichiers, droits (600 sur env et clé), active `systemd-time-wait-sync.service` et l'unité.
+  copie jar et fichiers, droits (600 sur env et clé), active `systemd-time-wait-sync.service` et l'unité ;
+  génère le drop-in `ReadWritePaths` des stockages `local` (régénéré à chaque exécution).
 - `README.md` à la racine : prérequis (Pi OS 64 bits, Java 21, ffmpeg), activation RTSP sur la C6N
   (code de vérification = mot de passe), génération de la clé SSH + `known_hosts` (`ssh-keyscan`),
   installation, commandes `journalctl -u jrtsp -f`, recommandation spool sur disque USB, lecture des MKV (VLC).
