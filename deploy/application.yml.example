@@ -23,6 +23,7 @@ spring:
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
+      mail.smtp.ssl.enable: ${SMTP_SSL:false}   # true = SSL direct (port 465) ; false = STARTTLS (port 587)
 
 recording:
   ffmpeg-path: /usr/bin/ffmpeg

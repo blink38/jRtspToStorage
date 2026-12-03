@@ -274,7 +274,11 @@ Modèle : [`deploy/jrtsp.env.example`](deploy/jrtsp.env.example). Une variable p
 entourer d'apostrophes une valeur contenant des caractères spéciaux. Variables :
 `CAM_SALON_PASSWORD`, `CAM_ENTREE_PASSWORD` (une par caméra, nom libre tant qu'il correspond à
 `application.yml`), `SSH_KEY_PASSPHRASE` (facultatif), `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `SMTP_HOST`,
-`SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`.
+`SMTP_PORT`, `SMTP_SSL`, `SMTP_USERNAME`, `SMTP_PASSWORD`.
+
+SMTP : port 587 → STARTTLS (`SMTP_SSL=false`, défaut) ; port 465 → SSL direct (`SMTP_SSL=true`). Une mauvaise
+combinaison donne `Read timed out` à l'envoi des alertes. L'expéditeur (`alerting.from`) doit en général être
+une adresse autorisée par le compte SMTP (souvent l'adresse du compte elle-même).
 
 Après toute modification : `sudo systemctl restart jrtsp`.
 

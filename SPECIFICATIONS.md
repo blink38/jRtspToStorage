@@ -149,6 +149,7 @@ spring:
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
+      mail.smtp.ssl.enable: ${SMTP_SSL:false}
 
 recording:
   ffmpeg-path: /usr/bin/ffmpeg

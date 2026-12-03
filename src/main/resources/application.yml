@@ -17,6 +17,7 @@ spring:
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
+      mail.smtp.ssl.enable: ${SMTP_SSL:false}   # true = implicit SSL (port 465); false = STARTTLS (port 587)
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
