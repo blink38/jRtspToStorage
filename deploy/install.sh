@@ -190,6 +190,14 @@ configure_local_storages() {
             warn "stockage local ignoré pour ReadWritePaths : base-path « ${path} » doit être un chemin absolu sans espace ni caractère spécial."
             continue
         fi
+        case ${path%/}/ in
+            /tmp/* | /var/tmp/* | /home/* | /root/* | /run/user/*)
+                # PrivateTmp=true / ProtectHome=true: the service sees an empty private /tmp and no home dirs.
+                warn "stockage local ignoré : base-path « ${path} » est invisible pour le service (PrivateTmp/ProtectHome).
+  Utiliser un chemin hors de /tmp, /var/tmp, /home, /root et /run/user (ex. /srv/jrtsp ou /mnt/ssd/jrtsp)."
+                continue
+                ;;
+        esac
         paths+=("${path%/}")
     done < <(local_storage_paths)
 

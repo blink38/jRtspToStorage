@@ -180,6 +180,8 @@ Le service n'a accès en écriture qu'à `/var/lib/jrtsp`. `install.sh` lit les 
 Le `-` permet au service de démarrer même si le disque n'est pas monté. Si le disque n'a été monté qu'après
 le démarrage du service et que le stockage reste injoignable, un `sudo systemctl restart jrtsp` suffit.
 Le `base-path` ne doit contenir ni espace ni caractère spécial (lettres, chiffres, `._/@+-`).
+Il ne doit pas être sous `/tmp`, `/var/tmp`, `/home`, `/root` ni `/run/user` : le service a son propre `/tmp`
+(`PrivateTmp=true`) et ne voit pas les répertoires personnels (`ProtectHome=true`).
 
 - **Le démon ne crée jamais `base-path`**. Si le disque n'est pas monté, `/mnt/ssd/jrtsp` n'existe pas : le
   stockage est considéré injoignable, les segments vont dans le spool et une alerte est envoyée, au lieu de
